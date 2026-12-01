@@ -266,9 +266,10 @@ function DRaidFrames:InitSettings()
 		["icon"] = ICON,
 		["dbtab"] = DRFTAB,
 		["dbkey"] = "MMBTN",
-		["vTT"] = {{format("|T%d:16:16:0:0|t DRaidFrames", ICON), "v" .. DRaidFrames:GetVersion()}, {DRaidFrames:Trans("LID_LEFTCLICK"), DRaidFrames:Trans("LID_OPENSETTINGS")}, {DRaidFrames:Trans("LID_RIGHTCLICK"), DRaidFrames:Trans("LID_HIDEMINIMAPBUTTON")}},
+		["vTT"] = {{format("|T%d:16:16:0:0|t DRaidFrames", ICON), "v" .. DRaidFrames:GetVersion()}, {DRaidFrames:Trans("LID_LEFTCLICK"), DRaidFrames:Trans("LID_OPENSETTINGS")}, {DRaidFrames:Trans("LID_RIGHTCLICK"), DRaidFrames:Trans("LID_OPENSETTINGS")}, {DRaidFrames:Trans("LID_SHIFTRIGHTCLICK"), DRaidFrames:Trans("LID_HIDEMINIMAPBUTTON")}},
 		["funcL"] = function() DRaidFrames:ToggleSettings() end,
-		["funcR"] = function()
+		["funcR"] = function() DRaidFrames:ToggleSettings() end,
+		["funcSR"] = function()
 			DRaidFrames:SetConfig("MMBTN", false)
 			DRaidFrames:MSG("Minimap Button is now hidden.")
 			DRaidFrames:HideMMBtn("DRaidFrames")
