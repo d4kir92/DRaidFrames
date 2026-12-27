@@ -244,6 +244,7 @@ function DRaidFrames:InitSettings()
 
 	drfset:SuspendLayout()
 	drfset:AddSearch()
+	drfset:AddDiscordFooter("https://discord.gg/Cs4H255UzU")
 	AddCategory("GENERAL", "LID_GENERAL", 1)
 	AddCheckbox("MMBTN", DRaidFrames:GetWoWBuild() ~= "RETAIL", false, function(value)
 		if value then
