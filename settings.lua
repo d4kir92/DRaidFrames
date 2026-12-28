@@ -1,10 +1,13 @@
--- By D4KiR
 local _, DRaidFrames = ...
 local ICON = DRaidFrames:GetAddonIcon()
-local DEFAULT_WIDTH = 520
+local DEFAULT_WIDTH = 680
 local DEFAULT_HEIGHT = 560
+local MIN_WIDTH = 580
+local MIN_HEIGHT = 300
 local DRFLoaded = false
 local drfset = nil
+local whatsNew = nil
+local whatsNewPending = false
 function DRaidFrames:GetConfig(key, value, pc)
 	DRFTAB = DRFTAB or {}
 	DRFTABPC = DRFTABPC or {}
@@ -120,12 +123,14 @@ local function LID(key)
 	return "LID_" .. key
 end
 
-local function AddCategory(key, label, level)
+local function AddCategory(key, label, level, navIcon, navSection)
 	drfset:AddCategory({
 		["label"] = label,
 		["key"] = key,
 		["search"] = key,
-		["level"] = level
+		["level"] = level,
+		["navIcon"] = navIcon,
+		["navSection"] = navSection
 	})
 end
 
@@ -221,52 +226,104 @@ local function AddFrameOptions(category, prefix)
 end
 
 local drfsetting = false
+local function TryShowWhatsNew()
+	if whatsNew == nil then return end
+	if InCombatLockdown and DRaidFrames:CanAccessValue(InCombatLockdown()) and InCombatLockdown() == true then
+		whatsNewPending = true
+		return
+	end
+
+	whatsNewPending = false
+	whatsNew:ShowIfNew()
+end
+
 function DRaidFrames:InitSettings()
 	if drfsetting then return end
 	drfsetting = true
 	DRFTAB = DRFTAB or {}
 	DRaidFrames:SetVersion()
+	DRaidFrames:InitLanguage({
+		["getDB"] = function() return DRFTAB end
+	})
+	local design = DRaidFrames:InitAddonDesign({
+		["getDB"] = function() return DRFTAB end
+	})
+	local title = format("|T%d:16:16:0:0|t DRaidFrames v%s", ICON, DRaidFrames:GetVersion())
 	drfset = DRaidFrames:CreateUIWindow({
 		["name"] = "DRaidFramesSettings",
 		["pTab"] = {"CENTER"},
-		["width"] = DRaidFrames:GetConfig("WINDOWWIDTH", DEFAULT_WIDTH),
-		["height"] = DRaidFrames:GetConfig("WINDOWHEIGHT", DEFAULT_HEIGHT),
-		["minWidth"] = 360,
-		["minHeight"] = 240,
+		["width"] = math.max(MIN_WIDTH, DRaidFrames:GetConfig("WINDOWWIDTH", DEFAULT_WIDTH)),
+		["height"] = math.max(MIN_HEIGHT, DRaidFrames:GetConfig("WINDOWHEIGHT", DEFAULT_HEIGHT)),
+		["minWidth"] = MIN_WIDTH,
+		["minHeight"] = MIN_HEIGHT,
+		["navigation"] = "pages",
+		["navWidth"] = 192,
+		["design"] = design,
 		["onResize"] = function(width, height)
 			DRaidFrames:SetConfig("WINDOWWIDTH", width)
 			DRaidFrames:SetConfig("WINDOWHEIGHT", height)
 		end,
 		["getCollapsed"] = function(key) return GetCollapsed(key) end,
 		["setCollapsed"] = function(key, collapsed) SetCollapsed(key, collapsed) end,
-		["title"] = format("|T%d:16:16:0:0|t DRaidFrames by |cff55d2ffD4KiR|r v%s", ICON, DRaidFrames:GetVersion())
+		["title"] = title
 	})
+
+	DRFTAB["WHATSNEW"] = DRFTAB["WHATSNEW"] or {}
+	if DRaidFrames.CreateUIWhatsNew then
+		whatsNew = DRaidFrames:CreateUIWhatsNew({
+			["name"] = "DRaidFramesWhatsNew",
+			["title"] = title,
+			["db"] = DRFTAB["WHATSNEW"],
+			["since"] = "2026-12-28",
+			["getSettings"] = function() return drfset end
+		})
+		DRaidFrames.WhatsNew = whatsNew
+	end
 
 	drfset:SuspendLayout()
 	drfset:AddSearch()
 	drfset:AddDiscordFooter("https://discord.gg/Cs4H255UzU")
-	AddCategory("GENERAL", "LID_GENERAL", 1)
-	AddCheckbox("MMBTN", DRaidFrames:GetWoWBuild() ~= "RETAIL", false, function(value)
-		if value then
-			DRaidFrames:ShowMMBtn("DRaidFrames")
-		else
-			DRaidFrames:HideMMBtn("DRaidFrames")
-		end
-	end)
-
+	AddCategory("DISPLAY", "LID_DISPLAY", 1, "Interface\\Icons\\INV_Misc_Spyglass_03", "LID_NAV_DISPLAY")
 	AddCheckbox("SHTO", true)
 	AddDropdown("SORTTYPE", "Role", SORTCHOICES)
 	AddSlider("DECI", 0, 0, 3, 1)
-	AddCategory("PARTY", "LID_PARTY", 1)
+	AddCategory("PARTY", "LID_PARTY", 1, "Interface\\Icons\\INV_Misc_GroupLooking", "LID_NAV_FRAMES")
 	AddFrameOptions("PARTY", "G")
-	AddCategory("RAID", "LID_RAID", 1)
+	AddCategory("RAID", "LID_RAID", 1, "Interface\\Icons\\INV_Misc_GroupNeedMore", "LID_NAV_FRAMES")
 	AddFrameOptions("RAID", "R")
+	AddCategory("GENERAL", "LID_GENERAL", 1, "Interface\\Icons\\Trade_Engineering", "LID_NAV_ADDON")
+	drfset:AddAddonGeneralSettings({
+		["getDB"] = function() return DRFTAB end,
+		["designAdded"] = "2026-12-28",
+		["mmBtnName"] = "DRaidFrames",
+		["mmBtnDefault"] = DRaidFrames:GetWoWBuild() ~= "RETAIL",
+		["getMMBtn"] = function() return DRaidFrames:GetConfig("MMBTN", DRaidFrames:GetWoWBuild() ~= "RETAIL", false) end,
+		["setMMBtn"] = function(value)
+			DRaidFrames:SetConfig("MMBTN", value, false)
+			if value then
+				DRaidFrames:ShowMMBtn("DRaidFrames")
+			else
+				DRaidFrames:HideMMBtn("DRaidFrames")
+			end
+		end,
+		["getComp"] = function() return DRaidFrames:GetConfig("ADDONCOMPARTMENT", true, false) end,
+		["setComp"] = function(value)
+			DRaidFrames:SetConfig("ADDONCOMPARTMENT", value, false)
+			DRaidFrames:SetAddonCompartmentEnabled("DRaidFrames", value)
+		end,
+		["compAdded"] = "2026-12-28",
+		["whatsNew"] = whatsNew,
+		["whatsNewAdded"] = "2026-12-28",
+	})
+	if DRaidFrames.SetUIDesign then DRaidFrames:SetUIDesign(design) end
+	if drfset.ApplyDesign then drfset:ApplyDesign() end
 	drfset:ResumeLayout()
 	DRaidFrames:CreateMinimapButton({
 		["name"] = "DRaidFrames",
 		["icon"] = ICON,
 		["dbtab"] = DRFTAB,
 		["dbkey"] = "MMBTN",
+		["addoncompEnabled"] = DRaidFrames:GetConfig("ADDONCOMPARTMENT", true, false),
 		["vTT"] = {{format("|T%d:16:16:0:0|t DRaidFrames", ICON), "v" .. DRaidFrames:GetVersion()}, {DRaidFrames:Trans("LID_LEFTCLICK"), DRaidFrames:Trans("LID_OPENSETTINGS")}, {DRaidFrames:Trans("LID_RIGHTCLICK"), DRaidFrames:Trans("LID_OPENSETTINGS")}, {DRaidFrames:Trans("LID_SHIFTRIGHTCLICK"), DRaidFrames:Trans("LID_HIDEMINIMAPBUTTON")}},
 		["funcL"] = function() DRaidFrames:ToggleSettings() end,
 		["funcR"] = function() DRaidFrames:ToggleSettings() end,
@@ -279,14 +336,17 @@ function DRaidFrames:InitSettings()
 
 	DRaidFrames:AddSlash("drf", function() DRaidFrames:ToggleSettings() end)
 	DRaidFrames:AddSlash("draidframes", function() DRaidFrames:ToggleSettings() end)
+	C_Timer.After(2, TryShowWhatsNew)
 end
 
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
 f:RegisterEvent("GROUP_ROSTER_UPDATE")
+f:RegisterEvent("PLAYER_REGEN_ENABLED")
 function f:OnEvent(event)
 	if event == "GROUP_ROSTER_UPDATE" then DRaidFrames:SetSizing(true) end
+	if event == "PLAYER_REGEN_ENABLED" and whatsNewPending then TryShowWhatsNew() end
 	if (event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD") and not DRFLoaded then
 		DRFLoaded = true
 		DRaidFrames:SetAddonOutput()
